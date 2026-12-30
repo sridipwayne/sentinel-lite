@@ -21,6 +21,7 @@ env/
 data/*.db
 data/*.sqlite
 data/*.sqlite3
+data/models/
 *.db
 *.sqlite
 *.sqlite3

@@ -26,6 +26,12 @@ FastAPI application (backend/main.py)
     |       +-- engine.py: rule orchestration
     +-- Correlation boundary (backend/correlation/)
     +-- Alert model and schemas
+    +-- ML pipeline (backend/ml/)
+    |       +-- preprocessing.py: stable numerical feature matrix
+    |       +-- trainer.py: Isolation Forest training
+    |       +-- predictor.py: compatible model inference
+    |       +-- scoring.py: score calibration and classification
+    |       +-- model_registry.py: atomic trusted persistence
     +-- Pydantic foundation schemas (backend/schemas/)
     +-- Database session dependency (backend/core/database.py)
     +-- Environment configuration (backend/core/config.py)
@@ -94,6 +100,30 @@ Idempotent alert persistence
 Detection rules do not depend on FastAPI request objects or SQLAlchemy sessions.
 The database service adapts persisted events to DTOs, invokes the engine, and
 persists only alerts whose deterministic fingerprints are new.
+
+## ML flow
+
+```text
+Normalized events
+   |
+   v
+Day 3 leakage-safe feature extraction
+   |
+   v
+Versioned finite numerical matrix
+   |
+   +--> train: Isolation Forest + reference metadata + Joblib artifact
+   |
+   +--> analyze: load compatible artifact + calibrated score
+                         |
+                         v
+              ML behavioral anomaly alert
+```
+
+The optional ML artifact is not loaded during application startup. Training and
+inference use the same feature schema and persisted calibration reference. ML
+alerts use category `ML_BEHAVIORAL_ANOMALY` and never modify the original
+deterministic rule risk score.
 
 ## Extension path
 

@@ -8,12 +8,13 @@ events and presenting actionable security insights.
 
 ## Current implementation status
 
-Day 1 foundation, Day 2 security log ingestion and Day 3 deterministic threat
-detection are complete. The backend now
+Day 1 foundation, Day 2 security log ingestion, Day 3 deterministic threat
+detection and Day 4 Isolation Forest anomaly detection are complete. The backend now
 accepts bounded CSV and JSONL uploads, validates and normalizes records into UTC
 events, persists accepted events transactionally in SQLite, and exposes
-paginated event listings. Detection runs are explainable and idempotent. Machine
-learning anomaly detection and the dashboard remain planned future work.
+paginated event listings. Detection runs are explainable and idempotent. ML
+anomaly results are behavioural estimates and remain separate from deterministic
+risk scoring. The dashboard remains planned future work.
 
 ## Technology stack
 
@@ -23,6 +24,7 @@ learning anomaly detection and the dashboard remain planned future work.
 - Pydantic and pydantic-settings
 - Pytest and FastAPI TestClient
 - Ruff
+- Scikit-learn, NumPy and Joblib for unsupervised anomaly detection
 
 ## Architecture overview
 
@@ -70,6 +72,35 @@ Endpoints currently available:
 - `POST /api/v1/detection/run` — run deterministic detection rules
 - `GET /api/v1/alerts` — list alerts with pagination and filters
 - `GET /api/v1/alerts/{alert_id}` — retrieve alert evidence and scoring details
+- `POST /api/v1/ml/train` — train or retrain the trusted Isolation Forest model
+- `POST /api/v1/ml/analyze` — analyze stored events with the available model
+- `GET /api/v1/ml/status` — inspect model availability and metadata
+
+## Day 4 ML anomaly detection
+
+Day 4 uses an unsupervised Scikit-learn Isolation Forest with `n_estimators=200`,
+`contamination=0.05`, `random_state=42` and `n_jobs=-1` by default. It reuses
+the Day 3 leakage-safe feature extraction and a fixed feature order. Training
+requires at least 50 stored events by default.
+
+The model's raw `decision_function` output is preserved as a diagnostic value;
+because higher raw values are more normal, the implementation inverts and
+calibrates it against the training reference mean and scale to create a stable
+0–100 behavioural anomaly score. This score is not a probability and is not a
+ground-truth attack label. Scores classify as NORMAL, LOW ANOMALY, MEDIUM
+ANOMALY or HIGH ANOMALY.
+
+Train and analyze from PowerShell:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/v1/ml/train
+curl.exe -X POST http://127.0.0.1:8000/api/v1/ml/analyze
+curl.exe http://127.0.0.1:8000/api/v1/ml/status
+```
+
+Model and metadata files are written under `data/models/`, excluded from Git,
+and loaded only from those application-owned fixed paths. Joblib artifacts must
+only be loaded from trusted sources.
 
 ## Day 3 detection engine
 
@@ -155,7 +186,7 @@ sentinel-lite/
 1. **Day 1:** Foundation and GitHub setup — complete
 2. **Day 2:** Security log ingestion and normalization — complete
 3. **Day 3:** Rule-based threat detection — complete
-4. **Day 4:** Machine-learning anomaly detection
+4. **Day 4:** Machine-learning anomaly detection — complete
 5. **Day 5:** Incident correlation and risk scoring
 6. **Day 6:** Professional cybersecurity dashboard
 7. **Day 7:** Testing, polishing, documentation and final release
@@ -166,7 +197,9 @@ sentinel-lite/
 - There is no authentication or authorization layer yet.
 - Detection uses deterministic rules and does not yet learn user-specific
   behavioural baselines.
-- Machine-learning anomaly analysis and dashboard views are not implemented yet.
+- ML results are unsupervised behavioural estimates and can produce false
+  positives, especially without user-specific baselines.
+- Dashboard views are not implemented yet.
 
 ## Security disclaimer
 
