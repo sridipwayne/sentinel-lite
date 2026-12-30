@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.core.config import get_settings
 from backend.core.database import get_db
 from backend.ml.config import MLConfig
 from backend.schemas.ml import MLAnalysisResponse, MLStatusResponse, MLTrainResponse
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/api/v1/ml", tags=["machine-learning"])
 
 def get_ml_config() -> MLConfig:
     """Return the application-owned ML configuration."""
-    return MLConfig()
+    return MLConfig(model_dir=get_settings().model_directory)
 
 
 @router.post("/train", response_model=MLTrainResponse)

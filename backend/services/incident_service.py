@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from backend.correlation.engine import CorrelationEngine
+from backend.core.config import get_settings
+from backend.correlation.engine import CorrelationConfig, CorrelationEngine
 from backend.correlation.entities import CorrelationAlert
 from backend.correlation.incident_scoring import ScoredIncident
 from backend.models.alert import Alert
@@ -21,7 +22,9 @@ class IncidentPersistenceError(RuntimeError):
 def correlate_incidents(database: Session) -> tuple[list[Incident], dict[str, int]]:
     """Correlate all alerts and upsert incident associations idempotently."""
     alerts = database.scalars(select(Alert).order_by(Alert.id.asc())).all()
-    result = CorrelationEngine().correlate([_to_dto(alert) for alert in alerts])
+    result = CorrelationEngine(
+        CorrelationConfig(window_minutes=get_settings().correlation_window_minutes)
+    ).correlate([_to_dto(alert) for alert in alerts])
     by_alert = {alert.id: alert for alert in alerts}
     existing = (
         database.scalars(select(Incident).options(selectinload(Incident.alerts)))

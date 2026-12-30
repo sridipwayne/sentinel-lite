@@ -2,6 +2,7 @@
 
 import json
 import os
+import pickle
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,7 +60,16 @@ def load_bundle(
         model = joblib.load(artifact)
     except ModelCompatibilityError:
         raise
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        ImportError,
+        AttributeError,
+        EOFError,
+        pickle.UnpicklingError,
+        json.JSONDecodeError,
+    ) as error:
         raise ModelCompatibilityError(
             "Stored anomaly model could not be loaded"
         ) from error

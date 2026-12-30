@@ -37,6 +37,25 @@ The backend separates routing, schemas, services, models and core infrastructure
 See [docs/architecture.md](docs/architecture.md) for the extension boundaries
 and Day 1 design.
 
+```mermaid
+flowchart LR
+    U[Authorized synthetic security logs] --> I[FastAPI ingestion]
+    I --> DB[(SQLite events)]
+    DB --> D[Rule detection]
+    DB --> M[Isolation Forest ML]
+    D --> A[(Alerts)]
+    M --> A
+    A --> C[Incident correlation]
+    C --> N[(Incidents)]
+    DB --> API[FastAPI APIs]
+    A --> API
+    N --> API
+    API --> S[Streamlit SOC dashboard]
+```
+
+The dashboard communicates through HTTP only; it does not access the database or
+backend ORM directly.
+
 ## Windows installation
 
 From PowerShell:
@@ -52,6 +71,13 @@ Copy-Item .env.example .env
 
 If Python 3.11 is not installed, Python 3.12+ is also supported. The project
 requires Python 3.11 or newer.
+
+## Configuration
+
+Copy [.env.example](.env.example) to `.env` for local defaults. The backend
+supports `DATABASE_URL`, `CORRELATION_WINDOW_MINUTES`, `MODEL_DIRECTORY`,
+`APPLICATION_NAME`, `APPLICATION_VERSION` and `ENVIRONMENT`. The dashboard uses
+`SENTINEL_API_BASE_URL` for its backend URL. Never commit `.env` or credentials.
 
 ## Start the backend
 
@@ -115,6 +141,8 @@ states are shown explicitly; ML training and incident status changes use the bac
 APIs and require a deliberate button action.
 
 See [docs/dashboard.md](docs/dashboard.md) for dashboard architecture and integration details.
+
+For a repeatable reviewer walkthrough, see [docs/demo-guide.md](docs/demo-guide.md).
 
 ## Day 5 incident correlation
 
@@ -217,6 +245,11 @@ ruff check .
 ruff format --check .
 ```
 
+The release validation suite includes backend regression, incident correlation,
+dashboard API-client and end-to-end synthetic workflow tests. On the release
+environment the suite reported `34 passed, 1 skipped`; the skip is the native ML
+wheel test when Windows Application Control blocks scikit-learn DLL loading.
+
 ## Project structure
 
 ```text
@@ -259,4 +292,10 @@ SENTINEL LITE is for defensive monitoring, education and authorized security
 analysis only. Do not use it for malware, credential theft, exploitation,
 unauthorized network scanning, unauthorized access or offensive automation.
 Future examples must use synthetic or explicitly authorized security logs.
+
+## Release
+
+The current portfolio release is **v0.1.0**. It is a stable demonstration
+baseline, not a claim of commercial production readiness, penetration testing or
+security certification. See [CHANGELOG.md](CHANGELOG.md) for release details.
 

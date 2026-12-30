@@ -59,7 +59,7 @@ unique contributing rule is counted once, scores are capped at 100, and the
 configured rule severity floor is applied. Severity bands are LOW 0–19,
 MEDIUM 20–39, HIGH 40–69 and CRITICAL 70–100.
 
-## Features for future ML work
+## Features shared with ML anomaly detection
 
 `backend/detection/features.py` exposes deterministic per-event features:
 
@@ -73,8 +73,9 @@ MEDIUM 20–39, HIGH 40–69 and CRITICAL 70–100.
 - privileged activity indicator
 
 Features are calculated chronologically using only events before the current
-event, preventing future-event leakage. Day 4 may use these features for
-anomaly detection, but no machine-learning model is included in Day 3.
+event, preventing future-event leakage. Day 4 reuses these features for
+unsupervised anomaly detection while keeping ML evidence separate from
+deterministic rule scoring.
 
 ## Limitations and false positives
 
