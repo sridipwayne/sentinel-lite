@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import get_settings
 from backend.core.database import get_db
+from backend.detection.engine import DetectionEngine
 from backend.ingestion.models.event import Event
 from backend.ingestion.parser import (
     MAX_UPLOAD_SIZE,
@@ -26,7 +27,13 @@ from backend.ingestion.services.log_service import (
     ingest_records,
     ingestion_timestamp,
 )
+from backend.models.alert import Alert
+from backend.schemas.alert import AlertListResponse, AlertRead, DetectionRunResponse
 from backend.schemas.health import HealthResponse, RootResponse
+from backend.services.detection_service import (
+    DetectionPersistenceError,
+    run_detection,
+)
 
 router = APIRouter()
 
@@ -125,3 +132,88 @@ def list_logs(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post(
+    "/api/v1/detection/run",
+    response_model=DetectionRunResponse,
+    status_code=status.HTTP_200_OK,
+)
+def run_detection_endpoint(
+    database: Annotated[Session, Depends(get_db)],
+) -> DetectionRunResponse:
+    """Run deterministic threat detection against stored normalized events."""
+    try:
+        processed, generated, skipped = run_detection(database, DetectionEngine())
+    except DetectionPersistenceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(error),
+        ) from error
+    return DetectionRunResponse(
+        status="completed",
+        processed_events=processed,
+        generated_alerts=generated,
+        persisted_alerts=generated - skipped,
+        skipped_duplicates=skipped,
+        detection_timestamp=ingestion_timestamp(),
+    )
+
+
+@router.get("/api/v1/alerts", response_model=AlertListResponse)
+def list_alerts(
+    database: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    severity: str | None = Query(default=None),
+    alert_status: str | None = Query(default=None, alias="status"),
+) -> AlertListResponse:
+    """Return newest alerts with optional severity and status filters."""
+    allowed_severities = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+    allowed_statuses = {"OPEN", "ACKNOWLEDGED", "RESOLVED"}
+    if severity is not None:
+        severity = severity.upper()
+        if severity not in allowed_severities:
+            raise HTTPException(status_code=422, detail="Invalid severity filter")
+    if alert_status is not None:
+        alert_status = alert_status.upper()
+        if alert_status not in allowed_statuses:
+            raise HTTPException(status_code=422, detail="Invalid status filter")
+    query = select(Alert)
+    count_query = select(func.count()).select_from(Alert)
+    if severity is not None:
+        query = query.where(Alert.severity == severity)
+        count_query = count_query.where(Alert.severity == severity)
+    if alert_status is not None:
+        query = query.where(Alert.status == alert_status)
+        count_query = count_query.where(Alert.status == alert_status)
+    try:
+        total = database.scalar(count_query) or 0
+        alerts = database.scalars(
+            query.order_by(Alert.created_at.desc(), Alert.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
+    except SQLAlchemyError as error:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to retrieve security alerts",
+        ) from error
+    return AlertListResponse(
+        alerts=[AlertRead.model_validate(alert) for alert in alerts],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/api/v1/alerts/{alert_id}", response_model=AlertRead)
+def get_alert(
+    alert_id: int,
+    database: Annotated[Session, Depends(get_db)],
+) -> AlertRead:
+    """Return one alert with its complete explainability evidence."""
+    alert = database.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return AlertRead.model_validate(alert)

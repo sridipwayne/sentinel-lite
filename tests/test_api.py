@@ -258,3 +258,44 @@ def test_event_listing_pagination_and_validation(api_client: TestClient) -> None
         "first",
     ]
     assert api_client.get("/api/v1/logs?limit=0").status_code == 422
+
+
+def test_detection_run_alert_filters_and_duplicate_prevention(
+    api_client: TestClient,
+) -> None:
+    """Detection persists explainable alerts and is idempotent."""
+    rows = [
+        f"2026-12-30T08:0{index}:00Z,auth,failed_login,alice,192.0.2.10,failure"
+        for index in range(5)
+    ]
+    content = (
+        "timestamp,source,event_type,username,source_ip,status\n"
+        + "\n".join(rows)
+        + "\n"
+    ).encode()
+    upload = api_client.post(
+        "/api/v1/logs/upload",
+        files={"file": ("events.csv", BytesIO(content), "text/csv")},
+    )
+    assert upload.status_code == 200
+
+    first_run = api_client.post("/api/v1/detection/run")
+    second_run = api_client.post("/api/v1/detection/run")
+
+    assert first_run.status_code == 200
+    assert first_run.json()["persisted_alerts"] >= 1
+    assert second_run.json()["persisted_alerts"] == 0
+    assert second_run.json()["skipped_duplicates"] >= 1
+    alerts = api_client.get("/api/v1/alerts?severity=HIGH&status=OPEN")
+    assert alerts.status_code == 200
+    assert alerts.json()["total"] >= 1
+    alert_id = alerts.json()["alerts"][0]["id"]
+    detail = api_client.get(f"/api/v1/alerts/{alert_id}")
+    assert detail.status_code == 200
+    assert detail.json()["evidence"]["contributing_rules"]
+    assert api_client.get("/api/v1/alerts?severity=INVALID").status_code == 422
+
+
+def test_alert_not_found(api_client: TestClient) -> None:
+    """Unknown alert IDs return a clean 404 response."""
+    assert api_client.get("/api/v1/alerts/999").status_code == 404

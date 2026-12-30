@@ -8,11 +8,12 @@ events and presenting actionable security insights.
 
 ## Current implementation status
 
-Day 1 foundation and Day 2 security log ingestion are complete. The backend now
+Day 1 foundation, Day 2 security log ingestion and Day 3 deterministic threat
+detection are complete. The backend now
 accepts bounded CSV and JSONL uploads, validates and normalizes records into UTC
 events, persists accepted events transactionally in SQLite, and exposes
-paginated event listings. Detection, correlation and the dashboard remain
-planned future work.
+paginated event listings. Detection runs are explainable and idempotent. Machine
+learning anomaly detection and the dashboard remain planned future work.
 
 ## Technology stack
 
@@ -66,6 +67,29 @@ Endpoints currently available:
 - `GET /health` — service health status
 - `POST /api/v1/logs/upload` — ingest a CSV or JSONL file
 - `GET /api/v1/logs` — list normalized events with `limit` and `offset`
+- `POST /api/v1/detection/run` — run deterministic detection rules
+- `GET /api/v1/alerts` — list alerts with pagination and filters
+- `GET /api/v1/alerts/{alert_id}` — retrieve alert evidence and scoring details
+
+## Day 3 detection engine
+
+The rule engine is deterministic: identical normalized events and configuration
+produce identical candidates, scores and duplicate fingerprints. It implements:
+
+- Repeated failed login: 5 failures per username and source IP within 5 minutes;
+  default HIGH.
+- Brute-force suspected: 10 failures per source IP within 5 minutes; default
+  HIGH and explicitly described as a heuristic.
+- Successful login after repeated failures: 5 preceding failures for the same
+  username and source IP within 15 minutes; default CRITICAL.
+- Unusual login time: successful login outside 08:00–20:00 UTC; default MEDIUM.
+- Privileged activity: explicitly mapped administrative event types; default
+  MEDIUM and not automatically classified as malicious.
+
+Risk scores range from 0 to 100. Unique rule weights are summed and capped at
+100, then the rule’s documented default severity floor is applied. Bands are
+LOW (0–19), MEDIUM (20–39), HIGH (40–69) and CRITICAL (70–100). See
+[docs/detection-methodology.md](docs/detection-methodology.md) for details.
 
 ## Ingestion engine
 
@@ -97,10 +121,11 @@ Example response shape:
 }
 ```
 
-Synthetic datasets are available at `data/samples/sample_logs.csv` and
-`data/samples/sample_logs.jsonl`. They contain successful and failed logins,
-logout, privileged activity and invalid examples; they contain no real
-credentials or sensitive logs.
+Synthetic datasets are available at `data/samples/sample_logs.csv`,
+`data/samples/sample_logs.jsonl` and `data/samples/detection_demo.jsonl`. The
+detection demo covers normal activity, repeated failures, source-wide
+brute-force-like activity, a success after failures, unusual login time and
+privileged activity. They contain no real credentials or sensitive logs.
 
 ## Testing and quality checks
 
@@ -129,7 +154,7 @@ sentinel-lite/
 
 1. **Day 1:** Foundation and GitHub setup — complete
 2. **Day 2:** Security log ingestion and normalization — complete
-3. **Day 3:** Rule-based threat detection
+3. **Day 3:** Rule-based threat detection — complete
 4. **Day 4:** Machine-learning anomaly detection
 5. **Day 5:** Incident correlation and risk scoring
 6. **Day 6:** Professional cybersecurity dashboard
@@ -139,8 +164,9 @@ sentinel-lite/
 
 - CSV and JSONL are the only supported formats.
 - There is no authentication or authorization layer yet.
-- Detection, anomaly analysis, event correlation and dashboard views are not
-  implemented yet.
+- Detection uses deterministic rules and does not yet learn user-specific
+  behavioural baselines.
+- Machine-learning anomaly analysis and dashboard views are not implemented yet.
 
 ## Security disclaimer
 

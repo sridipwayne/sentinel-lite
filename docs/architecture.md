@@ -19,6 +19,13 @@ FastAPI application (backend/main.py)
     |       +-- schemas/event.py: Pydantic contracts
     |       +-- services/log_service.py: transactional persistence
     |       +-- models/event.py: SQLAlchemy event model
+    +-- Detection engine (backend/detection/)
+    |       +-- rules.py: pure deterministic rule functions
+    |       +-- features.py: leakage-safe reusable features
+    |       +-- scoring.py: transparent risk and severity scoring
+    |       +-- engine.py: rule orchestration
+    +-- Correlation boundary (backend/correlation/)
+    +-- Alert model and schemas
     +-- Pydantic foundation schemas (backend/schemas/)
     +-- Database session dependency (backend/core/database.py)
     +-- Environment configuration (backend/core/config.py)
@@ -39,6 +46,8 @@ FastAPI application (backend/main.py)
 - `backend/core/` owns configuration and shared infrastructure.
 - SQLite is configured for local development; the `events` table is created at
   application startup.
+- The `alerts` table is created at startup and stores explainability evidence,
+  contributing rules, risk score, severity and a unique duplicate fingerprint.
 
 ## Upload flow
 
@@ -60,6 +69,31 @@ One SQLAlchemy transaction for accepted events
    v
 Ingestion summary response
 ```
+
+## Detection flow
+
+```text
+Normalized events
+   |
+   v
+Database-independent DetectionEvent DTOs
+   |
+   v
+Five deterministic rules
+   |
+   v
+Overlapping evidence correlation
+   |
+   v
+Unique rule weights + severity floor
+   |
+   v
+Idempotent alert persistence
+```
+
+Detection rules do not depend on FastAPI request objects or SQLAlchemy sessions.
+The database service adapts persisted events to DTOs, invokes the engine, and
+persists only alerts whose deterministic fingerprints are new.
 
 ## Extension path
 
