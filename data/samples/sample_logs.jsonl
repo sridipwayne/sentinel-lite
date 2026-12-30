@@ -1,0 +1,7 @@
+{"timestamp":"2026-12-30T09:00:00Z","source":"auth-service","event_type":"successful_login","username":"alice","source_ip":"192.0.2.10","status":"success"}
+{"timestamp":"2026-12-30T09:05:00Z","source":"auth-service","event_type":"failed_login","username":"bob","source_ip":"192.0.2.20","status":"failure"}
+{"timestamp":"2026-12-30T09:06:00Z","source":"auth-service","event_type":"failed_login","username":"bob","source_ip":"192.0.2.20","status":"failure"}
+{"timestamp":"2026-12-30T09:15:00Z","source":"session-service","event_type":"logout","username":"alice","source_ip":"192.0.2.10","status":"success"}
+{"timestamp":"2026-12-30T09:20:00Z","source":"admin-console","event_type":"privileged_user_activity","username":"admin","source_ip":"192.0.2.30","status":"success"}
+{"timestamp":"not-a-timestamp","source":"auth-service","event_type":"failed_login","username":"mallory","source_ip":"192.0.2.40","status":"failure"}
+{"timestamp":"2026-12-30T09:25:00Z","source":"auth-service","event_type":"successful_login","source_ip":"invalid-ip","status":"success"}
