@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from backend.api.incident_routes import router as incident_router
 from backend.api.ml_routes import router as ml_router
 from backend.api.routes import router
 from backend.core.config import get_settings
@@ -27,3 +28,4 @@ app = FastAPI(
 )
 app.include_router(router)
 app.include_router(ml_router)
+app.include_router(incident_router)

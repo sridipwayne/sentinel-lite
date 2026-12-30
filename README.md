@@ -9,12 +9,14 @@ events and presenting actionable security insights.
 ## Current implementation status
 
 Day 1 foundation, Day 2 security log ingestion, Day 3 deterministic threat
-detection and Day 4 Isolation Forest anomaly detection are complete. The backend now
+detection, Day 4 Isolation Forest anomaly detection and Day 5 incident
+correlation are complete. The backend now
 accepts bounded CSV and JSONL uploads, validates and normalizes records into UTC
 events, persists accepted events transactionally in SQLite, and exposes
 paginated event listings. Detection runs are explainable and idempotent. ML
 anomaly results are behavioural estimates and remain separate from deterministic
-risk scoring. The dashboard remains planned future work.
+risk scoring. Correlation is deterministic, idempotent and based on shared users or
+source IPs within a 30-minute window. The dashboard remains planned future work.
 
 ## Technology stack
 
@@ -75,6 +77,22 @@ Endpoints currently available:
 - `POST /api/v1/ml/train` — train or retrain the trusted Isolation Forest model
 - `POST /api/v1/ml/analyze` — analyze stored events with the available model
 - `GET /api/v1/ml/status` — inspect model availability and metadata
+- `POST /api/v1/incidents/correlate` — correlate persisted alerts into incidents
+- `GET /api/v1/incidents` — list incidents with severity, status and category filters
+- `GET /api/v1/incidents/{incident_id}` — retrieve incident evidence and alerts
+- `PATCH /api/v1/incidents/{incident_id}/status` — update incident lifecycle status
+- `GET /api/v1/incidents/{incident_id}/timeline` — view related alerts and events
+
+## Day 5 incident correlation
+
+The correlation engine is database-independent and deterministic. It extracts
+strong entities (normalized usernames and source IPs), applies a configurable
+30-minute temporal window, creates connected components, and scores each incident
+from 0–100 using the strongest alert, alert count, category diversity and entity
+relationships. Every incident stores alert associations, affected entities,
+scoring evidence and lifecycle status (`OPEN`, `INVESTIGATING`, `RESOLVED` or
+`FALSE_POSITIVE`). Re-running correlation reuses existing associations rather than
+creating duplicate incidents.
 
 ## Day 4 ML anomaly detection
 
@@ -187,7 +205,7 @@ sentinel-lite/
 2. **Day 2:** Security log ingestion and normalization — complete
 3. **Day 3:** Rule-based threat detection — complete
 4. **Day 4:** Machine-learning anomaly detection — complete
-5. **Day 5:** Incident correlation and risk scoring
+5. **Day 5:** Incident correlation and risk scoring — complete
 6. **Day 6:** Professional cybersecurity dashboard
 7. **Day 7:** Testing, polishing, documentation and final release
 

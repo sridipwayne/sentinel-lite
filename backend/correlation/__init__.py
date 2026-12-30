@@ -1,1 +1,1 @@
-"""Correlation helpers for related security detections."""
+"""Pure incident-correlation components."""

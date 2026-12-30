@@ -1,12 +1,15 @@
 """SQLAlchemy persistence model for explainable detection alerts."""
 
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, DateTime, Index, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database import Base
+
+if TYPE_CHECKING:
+    from backend.models.incident import Incident
 
 
 class Alert(Base):
@@ -41,3 +44,10 @@ class Alert(Base):
         DateTime(timezone=True), nullable=False
     )
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+
+    incidents: Mapped[list["Incident"]] = relationship(
+        "Incident",
+        secondary="incident_alerts",
+        back_populates="alerts",
+        lazy="selectin",
+    )

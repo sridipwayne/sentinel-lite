@@ -27,8 +27,9 @@ def init_db() -> None:
     """Create registered application tables if they do not already exist."""
     from backend.ingestion.models.event import Event
     from backend.models.alert import Alert
+    from backend.models.incident import Incident
 
-    _ = (Alert, Event)
+    _ = (Alert, Event, Incident)
     Base.metadata.create_all(bind=engine)
 
 

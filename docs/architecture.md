@@ -25,7 +25,13 @@ FastAPI application (backend/main.py)
     |       +-- scoring.py: transparent risk and severity scoring
     |       +-- engine.py: rule orchestration
     +-- Correlation boundary (backend/correlation/)
-    +-- Alert model and schemas
+    |       +-- entities.py: database-independent entity extraction
+    |       +-- temporal.py: bounded temporal relationship checks
+    |       +-- relationships.py: explainable alert links
+    |       +-- grouping.py: deterministic connected components
+    |       +-- incident_scoring.py: bounded incident risk scoring
+    |       +-- engine.py: correlation orchestration
+    +-- Incident model, service, routes and schemas
     +-- ML pipeline (backend/ml/)
     |       +-- preprocessing.py: stable numerical feature matrix
     |       +-- trainer.py: Isolation Forest training
@@ -124,6 +130,32 @@ The optional ML artifact is not loaded during application startup. Training and
 inference use the same feature schema and persisted calibration reference. ML
 alerts use category `ML_BEHAVIORAL_ANOMALY` and never modify the original
 deterministic rule risk score.
+
+## Incident correlation flow
+
+```text
+Persisted alerts
+   |
+   v
+Database-independent alert DTOs
+   |
+   +--> normalized username/source IP entities
+   +--> 30-minute temporal relationship checks
+   |
+   v
+Deterministic connected components
+   |
+   v
+Bounded incident score + explainability evidence
+   |
+   v
+Idempotent incident upsert + alert association
+```
+
+Incident persistence is handled by `backend/services/incident_service.py`, while
+`backend/api/incident_routes.py` exposes correlation, investigation, lifecycle and
+timeline operations. Status changes are explicit and validated; correlation does
+not silently resolve or close incidents.
 
 ## Extension path
 
