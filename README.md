@@ -16,12 +16,15 @@ events, persists accepted events transactionally in SQLite, and exposes
 paginated event listings. Detection runs are explainable and idempotent. ML
 anomaly results are behavioural estimates and remain separate from deterministic
 risk scoring. Correlation is deterministic, idempotent and based on shared users or
-source IPs within a 30-minute window. The dashboard remains planned future work.
+source IPs within a 30-minute window. Day 6 adds a functional Streamlit SOC
+dashboard connected to these APIs; final release hardening remains planned for Day 7.
 
 ## Technology stack
 
 - Python 3.11+
 - FastAPI and Uvicorn
+- Streamlit and Plotly
+- Requests for dashboard API communication
 - SQLite with SQLAlchemy 2.x
 - Pydantic and pydantic-settings
 - Pytest and FastAPI TestClient
@@ -58,6 +61,19 @@ uvicorn backend.main:app --reload
 
 The service is available at `http://127.0.0.1:8000`.
 
+## Start the SOC dashboard
+
+In a second PowerShell window, from the repository root:
+
+```powershell
+$env:SENTINEL_API_BASE_URL = "http://127.0.0.1:8000"
+streamlit run dashboard/app.py
+```
+
+Open `http://localhost:8501`. The dashboard uses the backend over HTTP and does
+not access SQLite directly. Set `SENTINEL_API_BASE_URL` when the backend runs on a
+different host or port.
+
 ## API documentation
 
 With the backend running, open:
@@ -82,6 +98,23 @@ Endpoints currently available:
 - `GET /api/v1/incidents/{incident_id}` — retrieve incident evidence and alerts
 - `PATCH /api/v1/incidents/{incident_id}/status` — update incident lifecycle status
 - `GET /api/v1/incidents/{incident_id}/timeline` — view related alerts and events
+
+## Day 6 SOC dashboard
+
+The dashboard provides these live pages:
+
+- **Overview:** posture KPIs, event activity, severity/category/risk charts and recent alerts.
+- **Event Explorer:** paginated normalized events, search and raw-event inspection.
+- **Threat Alerts:** severity/status filters, search, evidence and contributing rules.
+- **Incident Center:** incident filters, associated alerts, entities, evidence, timelines and status updates.
+- **ML Monitor:** model metadata, training, analysis, anomaly distributions and model caveats.
+- **System Health:** backend health, application version, ML availability and explicit database-check limitation.
+
+All dashboard values originate from backend responses. Empty, unavailable and error
+states are shown explicitly; ML training and incident status changes use the backend
+APIs and require a deliberate button action.
+
+See [docs/dashboard.md](docs/dashboard.md) for dashboard architecture and integration details.
 
 ## Day 5 incident correlation
 
@@ -206,7 +239,7 @@ sentinel-lite/
 3. **Day 3:** Rule-based threat detection — complete
 4. **Day 4:** Machine-learning anomaly detection — complete
 5. **Day 5:** Incident correlation and risk scoring — complete
-6. **Day 6:** Professional cybersecurity dashboard
+6. **Day 6:** Professional cybersecurity dashboard — complete
 7. **Day 7:** Testing, polishing, documentation and final release
 
 ## Known limitations
@@ -217,7 +250,8 @@ sentinel-lite/
   behavioural baselines.
 - ML results are unsupervised behavioural estimates and can produce false
   positives, especially without user-specific baselines.
-- Dashboard views are not implemented yet.
+- The dashboard currently displays the latest API page of data rather than a streaming event feed.
+- The backend health endpoint does not independently verify database connectivity.
 
 ## Security disclaimer
 

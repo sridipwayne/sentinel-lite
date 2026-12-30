@@ -8,8 +8,22 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-np = pytest.importorskip("numpy")
-pytest.importorskip("sklearn", exc_type=ImportError)
+try:
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("sklearn", exc_type=ImportError)
+    import sklearn.ensemble  # noqa: F401
+except OSError as error:
+    pytest.skip(
+        f"Native ML wheels are blocked by the host: {error}",
+        allow_module_level=True,
+    )
+except ImportError as error:
+    if "DLL load failed" in str(error):
+        pytest.skip(
+            f"Native ML wheels are blocked by the host: {error}",
+            allow_module_level=True,
+        )
+    raise
 from backend.api import ml_routes
 from backend.core import database
 from backend.core.database import Base

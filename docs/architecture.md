@@ -41,6 +41,10 @@ FastAPI application (backend/main.py)
     +-- Pydantic foundation schemas (backend/schemas/)
     +-- Database session dependency (backend/core/database.py)
     +-- Environment configuration (backend/core/config.py)
+    +-- Streamlit SOC dashboard (dashboard/)
+            +-- api_client.py: HTTP-only backend integration
+            +-- pages/: overview, events, alerts, incidents, ML and health views
+            +-- components/: shared metrics, charts, tables, status and theme
 ```
 
 ## Current boundaries
@@ -156,6 +160,15 @@ Incident persistence is handled by `backend/services/incident_service.py`, while
 `backend/api/incident_routes.py` exposes correlation, investigation, lifecycle and
 timeline operations. Status changes are explicit and validated; correlation does
 not silently resolve or close incidents.
+
+## Dashboard boundary
+
+The Streamlit dashboard is a separate presentation client. `dashboard/api_client.py`
+is the only integration boundary and uses configured HTTP requests with timeouts,
+safe JSON parsing and user-safe errors. Dashboard code never imports backend ORM
+models or opens the SQLite database. Consequential operations such as ML training,
+analysis, detection, correlation and incident status updates call existing API
+endpoints explicitly.
 
 ## Extension path
 
